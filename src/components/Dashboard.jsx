@@ -2643,6 +2643,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#3b82f6"
           timeSeries={wp.timeSeries}
+          daily={wp.daily}
           dataKey="requests"
           chartFormatter={formatNumber}
           yAxisLabel="Requests"
@@ -2660,6 +2661,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#6366f1"
           timeSeries={wp.timeSeries}
+          daily={wp.daily}
           dataKey="cpuTimeMs"
           chartFormatter={formatCpuTime}
           yAxisLabel="CPU Time (ms)"
@@ -2692,6 +2694,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#10b981"
           timeSeries={r2.timeSeries}
+          daily={r2.daily}
           dataKey="storageGB"
           chartFormatter={formatStorageGB}
           yAxisLabel="Storage (GB)"
@@ -2707,6 +2710,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#3b82f6"
           timeSeries={r2.timeSeries}
+          daily={r2.daily}
           dataKey="classAOps"
           chartFormatter={formatNumber}
           yAxisLabel="Operations"
@@ -2722,6 +2726,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#6366f1"
           timeSeries={r2.timeSeries}
+          daily={r2.daily}
           dataKey="classBOps"
           chartFormatter={formatNumber}
           yAxisLabel="Operations"
@@ -2747,6 +2752,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#3b82f6"
           timeSeries={d1.timeSeries}
+          daily={d1.daily}
           dataKey="rowsRead"
           chartFormatter={formatNumber}
           yAxisLabel="Rows"
@@ -2762,6 +2768,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#6366f1"
           timeSeries={d1.timeSeries}
+          daily={d1.daily}
           dataKey="rowsWritten"
           chartFormatter={formatNumber}
           yAxisLabel="Rows"
@@ -2777,6 +2784,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#10b981"
           timeSeries={d1.timeSeries}
+          daily={d1.daily}
           dataKey="storageMB"
           chartFormatter={formatStorageMB}
           yAxisLabel="Storage (MB)"
@@ -2802,6 +2810,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#3b82f6"
           timeSeries={kv.timeSeries}
+          daily={kv.daily}
           dataKey="reads"
           chartFormatter={formatNumber}
           yAxisLabel="Operations"
@@ -2817,6 +2826,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#6366f1"
           timeSeries={kv.timeSeries}
+          daily={kv.daily}
           dataKey="writes"
           chartFormatter={formatNumber}
           yAxisLabel="Operations"
@@ -2832,6 +2842,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#f59e0b"
           timeSeries={kv.timeSeries}
+          daily={kv.daily}
           dataKey="deletes"
           chartFormatter={formatNumber}
           yAxisLabel="Operations"
@@ -2847,6 +2858,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#8b5cf6"
           timeSeries={kv.timeSeries}
+          daily={kv.daily}
           dataKey="lists"
           chartFormatter={formatNumber}
           yAxisLabel="Operations"
@@ -2862,6 +2874,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#10b981"
           timeSeries={kv.timeSeries}
+          daily={kv.daily}
           dataKey="storageMB"
           chartFormatter={formatStorageMB}
           yAxisLabel="Storage (MB)"
@@ -2893,6 +2906,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#f59e0b"
           timeSeries={streamData.timeSeries}
+          daily={streamData.daily}
           dataKey="minutesStored"
           chartFormatter={formatMinutes}
           yAxisLabel="Minutes"
@@ -2908,6 +2922,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#3b82f6"
           timeSeries={streamData.timeSeries}
+          daily={streamData.daily}
           dataKey="minutesDelivered"
           chartFormatter={formatMinutes}
           yAxisLabel="Minutes"
@@ -2939,6 +2954,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#f59e0b"
           timeSeries={imgData.timeSeries}
+          daily={imgData.daily}
           dataKey="imagesStored"
           chartFormatter={formatCount}
           yAxisLabel="Images"
@@ -2954,6 +2970,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#3b82f6"
           timeSeries={imgData.timeSeries}
+          daily={imgData.daily}
           dataKey="imagesDelivered"
           chartFormatter={formatCount}
           yAxisLabel="Requests"
@@ -2985,6 +3002,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#8b5cf6"
           timeSeries={waiData.timeSeries}
+          daily={waiData.daily}
           dataKey="neurons"
           chartFormatter={formatNeurons}
           yAxisLabel="Neurons"
@@ -3171,6 +3189,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#10b981"
           timeSeries={qData.timeSeries}
+          daily={qData.daily}
           dataKey="operations"
           chartFormatter={formatOps}
           yAxisLabel="Operations"
@@ -3203,6 +3222,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#3b82f6"
           timeSeries={doData.timeSeries}
+          daily={doData.daily}
           dataKey="requests"
           chartFormatter={formatNumber}
           yAxisLabel="Requests"
@@ -3218,6 +3238,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#6366f1"
           timeSeries={doData.timeSeries}
+          daily={doData.daily}
           dataKey="durationGBs"
           chartFormatter={formatGBs}
           yAxisLabel="GB-s"
@@ -3236,6 +3257,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
               unit=""
               color="#3b82f6"
               timeSeries={doData.timeSeries}
+              daily={doData.daily}
               dataKey="sqliteRowsRead"
               chartFormatter={formatNumber}
               yAxisLabel="Rows"
@@ -3251,6 +3273,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
               unit=""
               color="#6366f1"
               timeSeries={doData.timeSeries}
+              daily={doData.daily}
               dataKey="sqliteRowsWritten"
               chartFormatter={formatNumber}
               yAxisLabel="Rows"
@@ -3271,6 +3294,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
               unit=""
               color="#3b82f6"
               timeSeries={doData.timeSeries}
+              daily={doData.daily}
               dataKey="kvReadUnits"
               chartFormatter={formatNumber}
               yAxisLabel="Units"
@@ -3286,6 +3310,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
               unit=""
               color="#6366f1"
               timeSeries={doData.timeSeries}
+              daily={doData.daily}
               dataKey="kvWriteUnits"
               chartFormatter={formatNumber}
               yAxisLabel="Units"
@@ -3301,6 +3326,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
               unit=""
               color="#f59e0b"
               timeSeries={doData.timeSeries}
+              daily={doData.daily}
               dataKey="kvDeletes"
               chartFormatter={formatNumber}
               yAxisLabel="Requests"
@@ -3321,6 +3347,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
               unit=""
               color="#10b981"
               timeSeries={doData.timeSeries}
+              daily={doData.daily}
               dataKey="storageMB"
               chartFormatter={formatStorageMB}
               yAxisLabel="Storage (MB)"

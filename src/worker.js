@@ -3,7 +3,7 @@
  * Handles API requests and serves static React assets
  */
 
-import { fetchDailyForAccount, applyDaily, mergeDaily } from './daily.js';
+import { DAILY_SPECS, fetchDailyForAccount, applyDaily, mergeDaily } from './daily.js';
 
 const CORE_MONTHLY_STATS_PREFIX = 'monthly-stats-v2';
 const HISTORICAL_DATA_CACHE_PREFIX = 'historical-data-v2';
@@ -4526,7 +4526,7 @@ async function fetchAIGatewayForAccount(apiKey, accountId, cfg, env) {
   ].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 
   console.log(`AI Gateway for account ${accountId}: ${current.requests.toLocaleString()} requests, $${current.cost.toFixed(2)} est. cost`);
-  return { current, previous, timeSeries, daily: { current: daily.current, previous: daily.previous } };
+  return { current, previous, timeSeries, daily: { current: daily.current, previous: daily.previous, fields: DAILY_SPECS.aiGateway.fields } };
 }
 
 async function getHistoricalAIGatewayData(env, accountId) {

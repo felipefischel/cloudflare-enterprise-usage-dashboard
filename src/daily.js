@@ -372,7 +372,7 @@ export function applyDaily(product, data, daily, now = new Date()) {
     if (p.month === win.previous.key) return { ...p, ...pick(prev) };
     return p;
   });
-  return { ...data, current: cur, previous: prev, timeSeries, daily: { current: daily.current, previous: daily.previous } };
+  return { ...data, current: cur, previous: prev, timeSeries, daily: { current: daily.current, previous: daily.previous, fields: spec.fields } };
 }
 
 /** Merge per-account daily series into one (counters and gauges are both summed across accounts). */
