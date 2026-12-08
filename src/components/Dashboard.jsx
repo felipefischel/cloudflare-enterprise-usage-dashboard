@@ -361,6 +361,19 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
       const domb = d.current?.storageMB || 0;
       const dost = cfg.storageThreshold ? cfg.storageThreshold * 1000 : null;
       add('do-storage', 'Durable Objects — Storage', 'Developer Platform', domb, dost, fmtMB(domb), dost ? fmtMB(dost) : '');
+      const doMetric = (key, name, field, thr) => {
+        const c = d.current?.[field] || 0, t = thr ? thr * 1e6 : null;
+        add(key, name, 'Developer Platform', c, t, fmtNum(c), t ? fmtNum(t) : '');
+      };
+      if (cfg.sqliteEnabled !== false) {
+        doMetric('do-sqliteRowsRead', 'Durable Objects — SQLite Rows Read', 'sqliteRowsRead', cfg.sqliteRowsReadThreshold);
+        doMetric('do-sqliteRowsWritten', 'Durable Objects — SQLite Rows Written', 'sqliteRowsWritten', cfg.sqliteRowsWrittenThreshold);
+      }
+      if (cfg.kvStorageEnabled !== false) {
+        doMetric('do-kvReadUnits', 'Durable Objects — KV Read Units', 'kvReadUnits', cfg.kvReadUnitsThreshold);
+        doMetric('do-kvWriteUnits', 'Durable Objects — KV Write Units', 'kvWriteUnits', cfg.kvWriteUnitsThreshold);
+        doMetric('do-kvDeletes', 'Durable Objects — KV Deletes', 'kvDeletes', cfg.kvDeletesThreshold);
+      }
     }
     return skus;
   };

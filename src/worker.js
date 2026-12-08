@@ -29,10 +29,11 @@ export default {
     if (cron === '* * * * *') {
       ctx.waitUntil(pollSpectrumConcurrent(env));
     } else {
-      ctx.waitUntil(Promise.all([
-        runScheduledThresholdCheck(env),
-        preWarmCache(env)
-      ]));
+      // Refresh first, then evaluate thresholds against the fresh data.
+      ctx.waitUntil((async () => {
+        const freshData = await preWarmCache(env);
+        await runScheduledThresholdCheck(env, freshData);
+      })());
     }
   },
 };
@@ -2020,7 +2021,7 @@ async function checkThresholds(request, env, corsHeaders) {
 
   const accounts = accountIds || (accountId ? [accountId] : []);
   const accountsDisplay = accounts.length > 1 ? `${accounts.length} accounts` : accounts[0] || 'Unknown';
-  const dashboardUrl = new URL(request.url).origin;
+  const dashboardUrl = getDashboardUrl(env) || new URL(request.url).origin;
 
   if (!slackWebhook) {
     return new Response(
@@ -2077,15 +2078,12 @@ async function checkThresholds(request, env, corsHeaders) {
     const newAlerts = [];
     for (const alert of alerts) {
       const alertKey = `alert-sent:${accountsKey}:${alert.key}:${periodKey}`;
-      const alreadySent = await env.CONFIG_KV.get(alertKey);
-      if (!alreadySent) {
-        newAlerts.push(alert);
-        await env.CONFIG_KV.put(alertKey, 'true', { expirationTtl: 3888000 });
-      }
+      if (!(await env.CONFIG_KV.get(alertKey))) newAlerts.push({ ...alert, alertKey });
     }
 
     if (newAlerts.length > 0) {
       await sendSlackAlert(newAlerts, slackWebhook, dashboardUrl);
+      await Promise.all(newAlerts.map(al => env.CONFIG_KV.put(al.alertKey, 'true', { expirationTtl: 3888000 })));
       return new Response(
         JSON.stringify({ alerts: newAlerts, alertsTriggered: true, slackSent: true, skipped: alerts.length - newAlerts.length }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -2105,6 +2103,17 @@ async function checkThresholds(request, env, corsHeaders) {
     );
   }
 }
+
+/** Public dashboard URL for Slack links (DASHBOARD_URL var); scheme is optional. */
+function getDashboardUrl(env) {
+  const raw = (env.DASHBOARD_URL || '').trim().replace(/\/+$/, '');
+  if (!raw) return null;
+  return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+}
+
+const dashboardButton = (url) => url
+  ? [{ type: "actions", elements: [{ type: "button", text: { type: "plain_text", text: "View Dashboard", emoji: true }, url, style: "primary" }] }]
+  : [];
 
 async function sendSlackAlert(alerts, webhookUrl, dashboardUrl) {
   const alertBlocks = alerts.map(alert => {
@@ -2126,7 +2135,7 @@ async function sendSlackAlert(alerts, webhookUrl, dashboardUrl) {
       ...alertBlocks,
       { type: "divider" },
       { type: "context", elements: [{ type: "mrkdwn", text: `🕐 <!date^${Math.floor(Date.now() / 1000)}^{date_short_pretty} at {time}|${new Date().toUTCString()}>` }] },
-      { type: "actions", elements: [{ type: "button", text: { type: "plain_text", text: "View Dashboard", emoji: true }, url: dashboardUrl, style: "primary" }] }
+      ...dashboardButton(dashboardUrl),
     ]
   };
 
@@ -2172,7 +2181,7 @@ async function sendSlackReport(skuMetrics, webhookUrl, dashboardUrl, accountsDis
       ...reportBlocks,
       { type: "divider" },
       { type: "context", elements: [{ type: "mrkdwn", text: `🕐 Report generated: <!date^${Math.floor(Date.now() / 1000)}^{date_short_pretty} at {time}|${new Date().toUTCString()}>` }] },
-      { type: "actions", elements: [{ type: "button", text: { type: "plain_text", text: "View Dashboard", emoji: true }, url: dashboardUrl, style: "primary" }] }
+      ...dashboardButton(dashboardUrl),
     ]
   };
 
@@ -7012,10 +7021,14 @@ async function preWarmCache(env) {
     console.log(`Pre-warm: Fetching data for ${accountIds.length} account(s)...`);
     const prewarmData = await fetchAllMetrics(apiKey, accountIds, config, env);
     const prewarmCacheKey = `${PREWARMED_CACHE_PREFIX}:${accountIds.join(',')}`;
-    await env.CONFIG_KV.put(prewarmCacheKey, JSON.stringify({ timestamp: Date.now(), data: prewarmData }), { expirationTtl: 6 * 60 * 60 });
+    const payload = JSON.stringify({ timestamp: Date.now(), data: prewarmData });
+    const payloadMiB = new TextEncoder().encode(payload).length / (1024 * 1024);
+    // KV values are limited to 25 MiB.
+    if (payloadMiB > 20) console.warn(`⚠️ Pre-warm payload is ${payloadMiB.toFixed(2)} MiB, approaching the 25 MiB KV value limit`);
+    await env.CONFIG_KV.put(prewarmCacheKey, payload, { expirationTtl: 6 * 60 * 60 });
     const prewarmDuration = Date.now() - startTime;
-    console.log(`✅ Pre-warm complete! Cached in ${(prewarmDuration / 1000).toFixed(1)}s. Next dashboard load will be INSTANT! ⚡`);
-    return;
+    console.log(`✅ Pre-warm complete! Cached ${payloadMiB.toFixed(2)} MiB in ${(prewarmDuration / 1000).toFixed(1)}s.`);
+    return prewarmData;
   } catch (error) {
     console.error('Pre-warm cache error:', error);
   }
@@ -7025,7 +7038,7 @@ async function preWarmCache(env) {
  * Run scheduled threshold check (triggered by Cron)
  * Checks thresholds automatically every 6 hours without dashboard being open
  */
-async function runScheduledThresholdCheck(env) {
+async function runScheduledThresholdCheck(env, freshData = null) {
   try {
     // Get configuration for default user
     const configData = await env.CONFIG_KV.get('config:default');
@@ -7058,15 +7071,16 @@ async function runScheduledThresholdCheck(env) {
 
     console.log(`Scheduled check: Running for ${accountIds.length} account(s)`);
 
-    const cacheKey = `${PREWARMED_CACHE_PREFIX}:${accountIds.join(',')}`;
-    const cachedData = await env.CONFIG_KV.get(cacheKey, 'json');
-
-    if (!cachedData || !cachedData.data) {
-      console.log('Scheduled check: No pre-warmed cache available, skipping');
+    let m = freshData;
+    if (!m) {
+      const cacheKey = `${PREWARMED_CACHE_PREFIX}:${accountIds.join(',')}`;
+      const cachedData = await env.CONFIG_KV.get(cacheKey, 'json');
+      m = cachedData?.data;
+    }
+    if (!m) {
+      console.log('Scheduled check: No metrics available, skipping');
       return;
     }
-
-    const m = cachedData.data;
     const skuMetrics = [];
     const fN = (v) => { if (v >= 1e9) return `${(v/1e9).toFixed(2)}B`; if (v >= 1e6) return `${(v/1e6).toFixed(2)}M`; if (v >= 1e3) return `${(v/1e3).toFixed(1)}K`; return String(Math.round(v)); };
     const fB = (b) => { if (b >= 1e12) return `${(b/1e12).toFixed(2)} TB`; if (b >= 1e9) return `${(b/1e9).toFixed(2)} GB`; if (b >= 1e6) return `${(b/1e6).toFixed(2)} MB`; return `${b} B`; };
@@ -7200,6 +7214,16 @@ async function runScheduledThresholdCheck(env) {
       a('do-duration', 'Durable Objects — Duration', 'Developer Platform', d.current?.durationGBs||0, cfg.durationThreshold, fGBs(d.current?.durationGBs||0), cfg.durationThreshold?fGBs(cfg.durationThreshold):'');
       const domb = d.current?.storageMB||0; const dost = cfg.storageThreshold?cfg.storageThreshold*1000:null;
       a('do-storage', 'Durable Objects — Storage', 'Developer Platform', domb, dost, fMB(domb), dost?fMB(dost):'');
+      const mil = (v) => v ? v * 1e6 : null;
+      if (cfg.sqliteEnabled !== false) {
+        a('do-sqliteRowsRead', 'Durable Objects — SQLite Rows Read', 'Developer Platform', d.current?.sqliteRowsRead||0, mil(cfg.sqliteRowsReadThreshold), fN(d.current?.sqliteRowsRead||0), cfg.sqliteRowsReadThreshold?fN(cfg.sqliteRowsReadThreshold*1e6):'');
+        a('do-sqliteRowsWritten', 'Durable Objects — SQLite Rows Written', 'Developer Platform', d.current?.sqliteRowsWritten||0, mil(cfg.sqliteRowsWrittenThreshold), fN(d.current?.sqliteRowsWritten||0), cfg.sqliteRowsWrittenThreshold?fN(cfg.sqliteRowsWrittenThreshold*1e6):'');
+      }
+      if (cfg.kvStorageEnabled !== false) {
+        a('do-kvReadUnits', 'Durable Objects — KV Read Units', 'Developer Platform', d.current?.kvReadUnits||0, mil(cfg.kvReadUnitsThreshold), fN(d.current?.kvReadUnits||0), cfg.kvReadUnitsThreshold?fN(cfg.kvReadUnitsThreshold*1e6):'');
+        a('do-kvWriteUnits', 'Durable Objects — KV Write Units', 'Developer Platform', d.current?.kvWriteUnits||0, mil(cfg.kvWriteUnitsThreshold), fN(d.current?.kvWriteUnits||0), cfg.kvWriteUnitsThreshold?fN(cfg.kvWriteUnitsThreshold*1e6):'');
+        a('do-kvDeletes', 'Durable Objects — KV Deletes', 'Developer Platform', d.current?.kvDeletes||0, mil(cfg.kvDeletesThreshold), fN(d.current?.kvDeletes||0), cfg.kvDeletesThreshold?fN(cfg.kvDeletesThreshold*1e6):'');
+      }
     }
 
     const alerts = skuMetrics.filter(s => s.threshold && s.percentage >= 90);
@@ -7225,11 +7249,7 @@ async function runScheduledThresholdCheck(env) {
     const newAlerts = [];
     for (const alert of alerts) {
       const alertKey = `alert-sent:${accountsKey}:${alert.key}:${periodKey}`;
-      const alreadySent = await env.CONFIG_KV.get(alertKey);
-      if (!alreadySent) {
-        newAlerts.push(alert);
-        await env.CONFIG_KV.put(alertKey, 'true', { expirationTtl: 3888000 });
-      }
+      if (!(await env.CONFIG_KV.get(alertKey))) newAlerts.push({ ...alert, alertKey });
     }
 
     if (newAlerts.length === 0) {
@@ -7237,9 +7257,10 @@ async function runScheduledThresholdCheck(env) {
       return;
     }
 
-    const dashboardUrl = 'https://enterprise-usage-dashboard.felipe-cloudflare.workers.dev';
     try {
-      await sendSlackAlert(newAlerts, config.slackWebhook, dashboardUrl);
+      await sendSlackAlert(newAlerts, config.slackWebhook, getDashboardUrl(env));
+      // Only mark as sent once Slack accepted the message, so failures are retried next run.
+      await Promise.all(newAlerts.map(al => env.CONFIG_KV.put(al.alertKey, 'true', { expirationTtl: 3888000 })));
       console.log(`Scheduled check: Sent ${newAlerts.length} alert(s) to Slack`);
     } catch (slackErr) {
       console.error('Scheduled check: Failed to send Slack alert:', slackErr.message);
