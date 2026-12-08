@@ -471,6 +471,7 @@ async function fetchAllMetrics(apiKey, accountIds, config, env) {
   const streamIds = config?.developerServices?.stream?.accountIds || []; if (config?.developerServices?.stream?.enabled && streamIds.length > 0) { const c = config.developerServices.stream; independentPromises.push(Promise.allSettled(streamIds.map(id => withDaily('stream', fetchStreamForAccount(apiKey, id, c, env), apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'stream', cfg: c, results }))); }
   const imgIds = config?.developerServices?.images?.accountIds || []; if (config?.developerServices?.images?.enabled && imgIds.length > 0) { const c = config.developerServices.images; independentPromises.push(Promise.allSettled(imgIds.map(id => withDaily('images', fetchImagesForAccount(apiKey, id, c, env), apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'images', cfg: c, results }))); }
   const waiIds = config?.developerServices?.workersAI?.accountIds || []; if (config?.developerServices?.workersAI?.enabled && waiIds.length > 0) { const c = config.developerServices.workersAI; independentPromises.push(Promise.allSettled(waiIds.map(id => withDaily('workersAI', fetchWorkersAIForAccount(apiKey, id, c, env), apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'workersAI', cfg: c, results }))); }
+  const agwIds = config?.developerServices?.aiGateway?.accountIds || []; if (config?.developerServices?.aiGateway?.enabled && agwIds.length > 0) { const c = config.developerServices.aiGateway; independentPromises.push(Promise.allSettled(agwIds.map(id => fetchAIGatewayForAccount(apiKey, id, c, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'aiGateway', cfg: c, results }))); }
   const qIds = config?.developerServices?.queues?.accountIds || []; if (config?.developerServices?.queues?.enabled && qIds.length > 0) { const c = config.developerServices.queues; independentPromises.push(Promise.allSettled(qIds.map(id => withDaily('queues', fetchQueuesForAccount(apiKey, id, c, env), apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'queues', cfg: c, results }))); }
   const wltIds = config?.developerServices?.workersLogsTraces?.accountIds || []; if (config?.developerServices?.workersLogsTraces?.enabled && wltIds.length > 0) { const c = config.developerServices.workersLogsTraces; independentPromises.push(Promise.allSettled(wltIds.map(id => fetchWorkersLogsTracesForAccount(apiKey, id, c, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'workersLogsTraces', cfg: c, results }))); }
   const specZones = config?.networkServices?.spectrum?.zones || []; if (config?.networkServices?.spectrum?.enabled && specZones.length > 0) { const c = config.networkServices.spectrum; independentPromises.push(Promise.allSettled(specZones.map(zoneId => fetchSpectrumForZone(apiKey, zoneId, c, env).then(data => ({ zoneId, data })))).then(results => ({ key: 'spectrum', cfg: c, results }))); }
@@ -558,7 +559,7 @@ async function fetchAllMetrics(apiKey, accountIds, config, env) {
   let botManagementData = null, apiShieldData = null, pageShieldData = null;
   let advancedRateLimitingData = null, argoData = null, zeroTrustSeatsData = null;
   let workersPagesData = null, r2StorageData = null, d1Data = null, kvData = null;
-  let streamData = null, imagesData = null, workersAIData = null, queuesData = null;
+  let streamData = null, imagesData = null, workersAIData = null, queuesData = null, aiGatewayData = null;
   let workersLogsTracesData = null, spectrumData = null, cacheReserveData = null;
   let loadBalancingData = null, customHostnamesData = null, logExplorerData = null;
   let durableObjectsData = null, magicTransitData = null, magicWanData = null;
@@ -603,6 +604,10 @@ async function fetchAllMetrics(apiKey, accountIds, config, env) {
       imagesData = { enabled: true, imagesStoredThreshold: cfg.imagesStoredThreshold, imagesDeliveredThreshold: cfg.imagesDeliveredThreshold, current: { imagesStored: sumC('imagesStored'), imagesDelivered: sumC('imagesDelivered') }, previous: { imagesStored: sumP('imagesStored'), imagesDelivered: sumP('imagesDelivered') }, timeSeries: ts(['imagesStored','imagesDelivered']), perAccountData: ok.map(pad2) };
     } else if (key === 'workersAI') {
       workersAIData = { enabled: true, neuronsThreshold: cfg.neuronsThreshold, current: { neurons: sumC('neurons') }, previous: { neurons: sumP('neurons') }, timeSeries: ts(['neurons']), perAccountData: ok.map(pad2) };
+    } else if (key === 'aiGateway') {
+      const f = ['requests','cost','tokensIn','tokensOut','cachedRequests','erroredRequests'];
+      const breakdown = ok.flatMap(e => e.data.current.breakdown || []).sort((a, b) => b.cost - a.cost);
+      aiGatewayData = { enabled: true, requestsThreshold: cfg.requestsThreshold, costThreshold: cfg.costThreshold, tokensInThreshold: cfg.tokensInThreshold, tokensOutThreshold: cfg.tokensOutThreshold, current: { ...Object.fromEntries(f.map(k => [k, sumC(k)])), breakdown }, previous: Object.fromEntries(f.map(k => [k, sumP(k)])), timeSeries: ts(f), perAccountData: ok.map(pad2) };
     } else if (key === 'queues') {
       queuesData = { enabled: true, operationsThreshold: cfg.operationsThreshold, current: { operations: sumC('operations') }, previous: { operations: sumP('operations') }, timeSeries: ts(['operations']), perAccountData: ok.map(pad2) };
     } else if (key === 'workersLogsTraces') {
@@ -629,7 +634,7 @@ async function fetchAllMetrics(apiKey, accountIds, config, env) {
     }
   }
 
-  const devProducts = { workersPages: workersPagesData, r2Storage: r2StorageData, d1: d1Data, kv: kvData, stream: streamData, images: imagesData, workersAI: workersAIData, queues: queuesData, durableObjects: durableObjectsData };
+  const devProducts = { workersPages: workersPagesData, r2Storage: r2StorageData, d1: d1Data, kv: kvData, stream: streamData, images: imagesData, workersAI: workersAIData, queues: queuesData, durableObjects: durableObjectsData, aiGateway: aiGatewayData };
   for (const [k, obj] of Object.entries(devProducts)) {
     if (obj && dailyByKey[k]) obj.daily = dailyByKey[k];
   }
@@ -657,6 +662,7 @@ async function fetchAllMetrics(apiKey, accountIds, config, env) {
     ...(imagesData && { images: imagesData }),
     ...(workersAIData && { workersAI: workersAIData }),
     ...(queuesData && { queues: queuesData }),
+    ...(aiGatewayData && { aiGateway: aiGatewayData }),
     ...(workersLogsTracesData && { workersLogsTraces: workersLogsTracesData }),
     ...(spectrumData && { spectrum: spectrumData }),
     ...(durableObjectsData && { durableObjects: durableObjectsData }),
@@ -4456,6 +4462,95 @@ async function fetchWorkersAIForAccount(apiKey, accountId, waiConfig, env) {
 }
 
 /**
+ * Fetch AI Gateway usage for an account.
+ * Monthly figures are derived from the daily series (daily.js), which also
+ * persists closed months to `monthly-ai-gateway:*` for the history chart.
+ * Adds a current-month breakdown by gateway / provider / model.
+ */
+const AI_GATEWAY_FIELDS = ['requests', 'cost', 'tokensIn', 'tokensOut', 'cachedRequests', 'erroredRequests'];
+
+async function fetchAIGatewayForAccount(apiKey, accountId, cfg, env) {
+  if (!cfg || !cfg.enabled) return null;
+
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const currentMonthKey = monthStart.toISOString().slice(0, 7);
+
+  const breakdownQuery = `
+    query ($accountTag: string!, $s: Date!, $e: Date!) {
+      viewer {
+        accounts(filter: { accountTag: $accountTag }) {
+          aiGatewayRequestsAdaptiveGroups(limit: 50, filter: { date_geq: $s, date_leq: $e }, orderBy: [sum_cost_DESC]) {
+            count
+            sum { cost tokensIn tokensOut cachedRequests erroredRequests }
+            dimensions { gateway provider model }
+          }
+        }
+      }
+    }`;
+
+  const [daily, breakdownRes, history] = await Promise.all([
+    fetchDailyForAccount('aiGateway', apiKey, accountId, env, now),
+    fetch('https://api.cloudflare.com/client/v4/graphql', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: breakdownQuery,
+        variables: { accountTag: accountId, s: monthStart.toISOString().slice(0, 10), e: now.toISOString().slice(0, 10) },
+      }),
+    }).then(r => r.json()).catch(e => ({ errors: [{ message: e.message }] })),
+    getHistoricalAIGatewayData(env, accountId),
+  ]);
+
+  if (breakdownRes.errors) console.error(`AI Gateway breakdown errors for ${accountId}:`, breakdownRes.errors);
+  const breakdown = (breakdownRes.data?.viewer?.accounts?.[0]?.aiGatewayRequestsAdaptiveGroups || []).map(r => ({
+    accountId,
+    gateway: r.dimensions.gateway,
+    provider: r.dimensions.provider,
+    model: r.dimensions.model,
+    requests: r.count || 0,
+    cost: r.sum?.cost || 0,
+    tokensIn: r.sum?.tokensIn || 0,
+    tokensOut: r.sum?.tokensOut || 0,
+    cachedRequests: r.sum?.cachedRequests || 0,
+    erroredRequests: r.sum?.erroredRequests || 0,
+  }));
+
+  const sumSeries = (series) => Object.fromEntries(AI_GATEWAY_FIELDS.map(f => [f, (series || []).reduce((s, r) => s + (r[f] || 0), 0)]));
+  const current = { ...sumSeries(daily.current), breakdown };
+  const previous = sumSeries(daily.previous);
+
+  const timeSeries = [
+    ...history.filter(h => h.month !== currentMonthKey),
+    { month: currentMonthKey, timestamp: monthStart.toISOString(), ...sumSeries(daily.current) },
+  ].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+  console.log(`AI Gateway for account ${accountId}: ${current.requests.toLocaleString()} requests, $${current.cost.toFixed(2)} est. cost`);
+  return { current, previous, timeSeries, daily: { current: daily.current, previous: daily.previous } };
+}
+
+async function getHistoricalAIGatewayData(env, accountId) {
+  const out = [];
+  try {
+    const listResult = await env.CONFIG_KV.list({ prefix: `monthly-ai-gateway:${accountId}:` });
+    for (const key of listResult.keys) {
+      const data = await env.CONFIG_KV.get(key.name, 'json');
+      if (!data) continue;
+      const month = key.name.split(':')[2];
+      const [year, monthNum] = month.split('-');
+      out.push({
+        month,
+        timestamp: new Date(Date.UTC(parseInt(year), parseInt(monthNum) - 1, 1)).toISOString(),
+        ...Object.fromEntries(AI_GATEWAY_FIELDS.map(f => [f, data[f] || 0])),
+      });
+    }
+  } catch (error) {
+    console.error('Error loading historical AI Gateway data:', error);
+  }
+  return out;
+}
+
+/**
  * Fetch Queues metrics for an account
  * Returns billable operations (GraphQL queueMessageOperationsAdaptiveGroups)
  */
@@ -7083,6 +7178,18 @@ async function runScheduledThresholdCheck(env) {
     }
     if (m.workersAI?.enabled) { const c = m.workersAI.current?.neurons||0, t = devCfg.workersAI?.neuronsThreshold?devCfg.workersAI.neuronsThreshold*1e6:null; a('workersAI', 'Workers AI', 'Developer Platform', c, t, fN(c)+' neurons', t?fN(t)+' neurons':''); }
     if (m.queues?.enabled) { const c = m.queues.current?.operations||0, t = devCfg.queues?.operationsThreshold?devCfg.queues.operationsThreshold*1e6:null; a('queues', 'Queues', 'Developer Platform', c, t, fN(c)+' ops', t?fN(t)+' ops':''); }
+    if (m.aiGateway?.enabled) {
+      const g = m.aiGateway, cfg = devCfg.aiGateway||{};
+      const fUSD = (v) => `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const grt = cfg.requestsThreshold?cfg.requestsThreshold*1e6:null;
+      const gct = cfg.costThreshold||null;
+      const gti = cfg.tokensInThreshold?cfg.tokensInThreshold*1e6:null;
+      const gto = cfg.tokensOutThreshold?cfg.tokensOutThreshold*1e6:null;
+      a('aiGateway-requests', 'AI Gateway — Requests', 'Developer Platform', g.current?.requests||0, grt, fN(g.current?.requests||0), grt?fN(grt):'');
+      a('aiGateway-cost', 'AI Gateway — Est. Cost', 'Developer Platform', g.current?.cost||0, gct, fUSD(g.current?.cost||0), gct?fUSD(gct):'');
+      a('aiGateway-tokensIn', 'AI Gateway — Tokens In', 'Developer Platform', g.current?.tokensIn||0, gti, fN(g.current?.tokensIn||0), gti?fN(gti):'');
+      a('aiGateway-tokensOut', 'AI Gateway — Tokens Out', 'Developer Platform', g.current?.tokensOut||0, gto, fN(g.current?.tokensOut||0), gto?fN(gto):'');
+    }
     if (m.workersLogsTraces?.enabled) { const c = m.workersLogsTraces.current?.events||0, t = devCfg.workersLogsTraces?.eventsThreshold?devCfg.workersLogsTraces.eventsThreshold*1e6:null; a('workersLogsTraces', 'Workers Observability', 'Developer Platform', c, t, fN(c)+' events', t?fN(t)+' events':''); }
     if (m.durableObjects?.enabled) {
       const d = m.durableObjects, cfg = devCfg.durableObjects||{};

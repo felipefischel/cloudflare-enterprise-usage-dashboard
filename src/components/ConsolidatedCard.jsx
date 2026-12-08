@@ -1,5 +1,5 @@
 import React from 'react';
-import { Globe, Activity, Database, AlertCircle, Shield, Network, Users, TrendingUp, TrendingDown } from 'lucide-react';
+import { Globe, Activity, Database, AlertCircle, Shield, Network, Users, TrendingUp, TrendingDown, DollarSign, Hash } from 'lucide-react';
 import { ConfidenceBadge } from './ConfidenceIndicator';
 import {
   AreaChart,
@@ -56,6 +56,8 @@ function ConsolidatedCard({
       case 'hostnames': return <Globe className="w-5 h-5" />;
       case 'mb-days': return <Database className="w-5 h-5" />;
       case 'cr-storage': return <Database className="w-5 h-5" />;
+      case 'usd': return <DollarSign className="w-5 h-5" />;
+      case 'tokens': return <Hash className="w-5 h-5" />;
       default: return <Activity className="w-5 h-5" />;
     }
   };
@@ -116,6 +118,11 @@ function ConsolidatedCard({
     } else if (icon === 'database') {
       if (value >= 1000) return `${cleanNumber(value / 1000)} TB`;
       return `${cleanNumber(value)} GB`;
+    } else if (icon === 'usd') {
+      return `$${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+    } else if (icon === 'tokens') {
+      if (value >= 1e9) return `${cleanNumber(value / 1e9)}B tokens`;
+      return formatLargeNumber(value, 'tokens');
     } else if (icon === 'zones') {
       return `${value.toLocaleString()} zones`;
     } else if (icon === 'endpoints') {
