@@ -7,7 +7,7 @@ import { DAILY_SPECS, fetchDailyForAccount, applyDaily, mergeDaily } from './dai
 
 const CORE_MONTHLY_STATS_PREFIX = 'monthly-stats-v2';
 const HISTORICAL_DATA_CACHE_PREFIX = 'historical-data-v2';
-const PREWARMED_CACHE_PREFIX = 'pre-warmed-v2';
+const PREWARMED_CACHE_PREFIX = 'pre-warmed-v3';
 const BOT_MONTHLY_STATS_PREFIX = 'monthly-bot-stats-v2';
 const HISTORICAL_BOT_DATA_CACHE_PREFIX = 'historical-bot-data-v2';
 
@@ -3928,7 +3928,7 @@ async function fetchStreamForAccount(apiKey, accountId, streamConfig, env) {
       viewer {
         accounts(filter: { accountTag: $accountTag }) {
           streamMinutesViewedAdaptiveGroups(
-            filter: { date_geq: $start, date_lt: $end }
+            filter: { date_geq: $start, date_leq: $end }
             limit: 10000
           ) {
             sum { minutesViewed }
@@ -4132,7 +4132,7 @@ async function fetchImagesForAccount(apiKey, accountId, imagesConfig, env) {
       viewer {
         accounts(filter: { accountTag: $accountTag }) {
           imagesRequestsAdaptiveGroups(
-            filter: { date_geq: $start, date_lt: $end }
+            filter: { date_geq: $start, date_leq: $end }
             limit: 10000
           ) {
             sum { requests }
