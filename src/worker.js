@@ -3,6 +3,8 @@
  * Handles API requests and serves static React assets
  */
 
+import { fetchDailyForAccount, applyDaily, mergeDaily } from './daily.js';
+
 const CORE_MONTHLY_STATS_PREFIX = 'monthly-stats-v2';
 const HISTORICAL_DATA_CACHE_PREFIX = 'historical-data-v2';
 const PREWARMED_CACHE_PREFIX = 'pre-warmed-v2';
@@ -427,6 +429,21 @@ function mergeTS(entries, fields) {
   return Array.from(map.values()).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 }
 
+/**
+ * Run a product's monthly fetcher alongside its daily-series fetch and combine them.
+ * A daily failure never fails the product; it just has no `daily` data.
+ */
+async function withDaily(product, monthlyPromise, apiKey, accountId, env) {
+  const [data, daily] = await Promise.all([
+    monthlyPromise,
+    fetchDailyForAccount(product, apiKey, accountId, env).catch(e => {
+      console.error(`Daily ${product} failed for ${accountId}: ${e.message}`);
+      return null;
+    }),
+  ]);
+  return applyDaily(product, data, daily);
+}
+
 async function fetchAllMetrics(apiKey, accountIds, config, env) {
   const timings = {};
   const overallStart = Date.now();
@@ -447,20 +464,20 @@ async function fetchAllMetrics(apiKey, accountIds, config, env) {
     independentPromises.push(Promise.allSettled(accountIds.map(id => fetchBotManagementForAccount(apiKey, id, c, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'botManagement', cfg: c, results })));
   }
   const ztIds = config?.zeroTrust?.seats?.accountIds || []; if (config?.zeroTrust?.seats?.enabled && ztIds.length > 0) { const c = config.zeroTrust.seats; independentPromises.push(Promise.allSettled(ztIds.map(id => fetchZeroTrustSeatsForAccount(apiKey, id, c, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'zeroTrustSeats', cfg: c, results }))); }
-  const wpIds = config?.developerServices?.workersPages?.accountIds || []; if (config?.developerServices?.workersPages?.enabled && wpIds.length > 0) { const c = config.developerServices.workersPages; independentPromises.push(Promise.allSettled(wpIds.map(id => fetchWorkersPagesForAccount(apiKey, id, c, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'workersPages', cfg: c, results }))); }
-  const r2Ids = config?.developerServices?.r2Storage?.accountIds || []; if (config?.developerServices?.r2Storage?.enabled && r2Ids.length > 0) { const c = config.developerServices.r2Storage; independentPromises.push(Promise.allSettled(r2Ids.map(id => fetchR2StorageForAccount(apiKey, id, c, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'r2Storage', cfg: c, results }))); }
-  const d1Ids = config?.developerServices?.d1?.accountIds || []; if (config?.developerServices?.d1?.enabled && d1Ids.length > 0) { const c = config.developerServices.d1; independentPromises.push(Promise.allSettled(d1Ids.map(id => fetchD1ForAccount(apiKey, id, c, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'd1', cfg: c, results }))); }
-  const kvIds = config?.developerServices?.kv?.accountIds || []; if (config?.developerServices?.kv?.enabled && kvIds.length > 0) { const c = config.developerServices.kv; independentPromises.push(Promise.allSettled(kvIds.map(id => fetchKVForAccount(apiKey, id, c, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'kv', cfg: c, results }))); }
-  const streamIds = config?.developerServices?.stream?.accountIds || []; if (config?.developerServices?.stream?.enabled && streamIds.length > 0) { const c = config.developerServices.stream; independentPromises.push(Promise.allSettled(streamIds.map(id => fetchStreamForAccount(apiKey, id, c, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'stream', cfg: c, results }))); }
-  const imgIds = config?.developerServices?.images?.accountIds || []; if (config?.developerServices?.images?.enabled && imgIds.length > 0) { const c = config.developerServices.images; independentPromises.push(Promise.allSettled(imgIds.map(id => fetchImagesForAccount(apiKey, id, c, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'images', cfg: c, results }))); }
-  const waiIds = config?.developerServices?.workersAI?.accountIds || []; if (config?.developerServices?.workersAI?.enabled && waiIds.length > 0) { const c = config.developerServices.workersAI; independentPromises.push(Promise.allSettled(waiIds.map(id => fetchWorkersAIForAccount(apiKey, id, c, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'workersAI', cfg: c, results }))); }
-  const qIds = config?.developerServices?.queues?.accountIds || []; if (config?.developerServices?.queues?.enabled && qIds.length > 0) { const c = config.developerServices.queues; independentPromises.push(Promise.allSettled(qIds.map(id => fetchQueuesForAccount(apiKey, id, c, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'queues', cfg: c, results }))); }
+  const wpIds = config?.developerServices?.workersPages?.accountIds || []; if (config?.developerServices?.workersPages?.enabled && wpIds.length > 0) { const c = config.developerServices.workersPages; independentPromises.push(Promise.allSettled(wpIds.map(id => withDaily('workersPages', fetchWorkersPagesForAccount(apiKey, id, c, env), apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'workersPages', cfg: c, results }))); }
+  const r2Ids = config?.developerServices?.r2Storage?.accountIds || []; if (config?.developerServices?.r2Storage?.enabled && r2Ids.length > 0) { const c = config.developerServices.r2Storage; independentPromises.push(Promise.allSettled(r2Ids.map(id => withDaily('r2Storage', fetchR2StorageForAccount(apiKey, id, c, env), apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'r2Storage', cfg: c, results }))); }
+  const d1Ids = config?.developerServices?.d1?.accountIds || []; if (config?.developerServices?.d1?.enabled && d1Ids.length > 0) { const c = config.developerServices.d1; independentPromises.push(Promise.allSettled(d1Ids.map(id => withDaily('d1', fetchD1ForAccount(apiKey, id, c, env), apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'd1', cfg: c, results }))); }
+  const kvIds = config?.developerServices?.kv?.accountIds || []; if (config?.developerServices?.kv?.enabled && kvIds.length > 0) { const c = config.developerServices.kv; independentPromises.push(Promise.allSettled(kvIds.map(id => withDaily('kv', fetchKVForAccount(apiKey, id, c, env), apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'kv', cfg: c, results }))); }
+  const streamIds = config?.developerServices?.stream?.accountIds || []; if (config?.developerServices?.stream?.enabled && streamIds.length > 0) { const c = config.developerServices.stream; independentPromises.push(Promise.allSettled(streamIds.map(id => withDaily('stream', fetchStreamForAccount(apiKey, id, c, env), apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'stream', cfg: c, results }))); }
+  const imgIds = config?.developerServices?.images?.accountIds || []; if (config?.developerServices?.images?.enabled && imgIds.length > 0) { const c = config.developerServices.images; independentPromises.push(Promise.allSettled(imgIds.map(id => withDaily('images', fetchImagesForAccount(apiKey, id, c, env), apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'images', cfg: c, results }))); }
+  const waiIds = config?.developerServices?.workersAI?.accountIds || []; if (config?.developerServices?.workersAI?.enabled && waiIds.length > 0) { const c = config.developerServices.workersAI; independentPromises.push(Promise.allSettled(waiIds.map(id => withDaily('workersAI', fetchWorkersAIForAccount(apiKey, id, c, env), apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'workersAI', cfg: c, results }))); }
+  const qIds = config?.developerServices?.queues?.accountIds || []; if (config?.developerServices?.queues?.enabled && qIds.length > 0) { const c = config.developerServices.queues; independentPromises.push(Promise.allSettled(qIds.map(id => withDaily('queues', fetchQueuesForAccount(apiKey, id, c, env), apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'queues', cfg: c, results }))); }
   const wltIds = config?.developerServices?.workersLogsTraces?.accountIds || []; if (config?.developerServices?.workersLogsTraces?.enabled && wltIds.length > 0) { const c = config.developerServices.workersLogsTraces; independentPromises.push(Promise.allSettled(wltIds.map(id => fetchWorkersLogsTracesForAccount(apiKey, id, c, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'workersLogsTraces', cfg: c, results }))); }
   const specZones = config?.networkServices?.spectrum?.zones || []; if (config?.networkServices?.spectrum?.enabled && specZones.length > 0) { const c = config.networkServices.spectrum; independentPromises.push(Promise.allSettled(specZones.map(zoneId => fetchSpectrumForZone(apiKey, zoneId, c, env).then(data => ({ zoneId, data })))).then(results => ({ key: 'spectrum', cfg: c, results }))); }
   const lbIds = config?.applicationServices?.loadBalancing?.accountIds || []; if (config?.applicationServices?.loadBalancing?.enabled && lbIds.length > 0) { const c = config.applicationServices.loadBalancing; independentPromises.push(Promise.allSettled(lbIds.map(id => fetchLoadBalancingForAccount(apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'loadBalancing', cfg: c, results }))); }
   const chIds = config?.applicationServices?.customHostnames?.accountIds || []; if (config?.applicationServices?.customHostnames?.enabled && chIds.length > 0) { const c = config.applicationServices.customHostnames; independentPromises.push(Promise.allSettled(chIds.map(id => fetchCustomHostnamesForAccount(apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'customHostnames', cfg: c, results }))); }
   const leIds = config?.applicationServices?.logExplorer?.accountIds || []; if (config?.applicationServices?.logExplorer?.enabled && leIds.length > 0) { const c = config.applicationServices.logExplorer; independentPromises.push(Promise.allSettled(leIds.map(id => fetchLogExplorerForAccount(apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'logExplorer', cfg: c, results }))); }
-  const doIds = config?.developerServices?.durableObjects?.accountIds || []; if (config?.developerServices?.durableObjects?.enabled && doIds.length > 0) { const c = config.developerServices.durableObjects; independentPromises.push(Promise.allSettled(doIds.map(id => fetchDurableObjectsForAccount(apiKey, id, c, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'durableObjects', cfg: c, results }))); }
+  const doIds = config?.developerServices?.durableObjects?.accountIds || []; if (config?.developerServices?.durableObjects?.enabled && doIds.length > 0) { const c = config.developerServices.durableObjects; independentPromises.push(Promise.allSettled(doIds.map(id => withDaily('durableObjects', fetchDurableObjectsForAccount(apiKey, id, c, env), apiKey, id, env).then(data => ({ accountId: id, data })))).then(results => ({ key: 'durableObjects', cfg: c, results }))); }
   const mtIds = config?.networkServices?.magicTransit?.accountIds || []; if (config?.networkServices?.magicTransit?.enabled && mtIds.length > 0) { const c = config.networkServices.magicTransit; independentPromises.push(Promise.allSettled(mtIds.map(id => fetchMagicBandwidthForAccount(apiKey, id, c, env, 'magicTransit').then(data => ({ accountId: id, data })))).then(results => ({ key: 'magicTransit', cfg: c, results }))); }
   const mwIds = config?.networkServices?.magicWan?.accountIds || []; if (config?.networkServices?.magicWan?.enabled && mwIds.length > 0) { const c = config.networkServices.magicWan; independentPromises.push(Promise.allSettled(mwIds.map(id => fetchMagicBandwidthForAccount(apiKey, id, c, env, 'magicWan').then(data => ({ accountId: id, data })))).then(results => ({ key: 'magicWan', cfg: c, results }))); }
 
@@ -545,6 +562,7 @@ async function fetchAllMetrics(apiKey, accountIds, config, env) {
   let workersLogsTracesData = null, spectrumData = null, cacheReserveData = null;
   let loadBalancingData = null, customHostnamesData = null, logExplorerData = null;
   let durableObjectsData = null, magicTransitData = null, magicWanData = null;
+  const dailyByKey = {};
 
   for (const settled of wave2Results) {
     if (settled.status !== 'fulfilled') continue;
@@ -556,7 +574,9 @@ async function fetchAllMetrics(apiKey, accountIds, config, env) {
     const sumC = (f) => ok.reduce((s, e) => s + pad(e, f), 0);
     const sumP = (f) => ok.reduce((s, e) => s + padP(e, f), 0);
     const ts = (fields) => mergeTS(ok.flatMap(e => e.data.timeSeries || []), fields);
-    const pad2 = (e) => ({ accountId: e.accountId, current: e.data.current, previous: e.data.previous, timeSeries: e.data.timeSeries });
+    const pad2 = (e) => ({ accountId: e.accountId, current: e.data.current, previous: e.data.previous, timeSeries: e.data.timeSeries, ...(e.data.daily && { daily: e.data.daily }) });
+    const md = mergeDaily(key, ok.map(e => e.data.daily));
+    if (md) dailyByKey[key] = md;
     if (key === 'botManagement') {
       botManagementData = { enabled: true, threshold: cfg.threshold, current: { likelyHuman: sumC('likelyHuman'), botTraffic: sumC('botTraffic'), totalTraffic: sumC('totalTraffic'), zones: ok.flatMap(e => e.data.current.zones || []), confidence: ok.find(e => e.data.current?.confidence)?.data.current.confidence || null }, previous: { likelyHuman: sumP('likelyHuman'), zones: ok.flatMap(e => e.data.previous.zones || []) }, timeSeries: ts(['likelyHuman']), perAccountData: ok.map(pad2) };
     } else if (key === 'apiShield' || key === 'pageShield' || key === 'advancedRateLimiting') {
@@ -607,6 +627,11 @@ async function fetchAllMetrics(apiKey, accountIds, config, env) {
       const sd = { enabled: true, threshold: cfg.threshold, current: { p95Mbps: ok.reduce((s,e)=>s+(e.data.current?.p95Mbps||0),0), ingressP95Mbps: ok.reduce((s,e)=>s+(e.data.current?.ingressP95Mbps||0),0), egressP95Mbps: ok.reduce((s,e)=>s+(e.data.current?.egressP95Mbps||0),0) }, previous: { p95Mbps: ok.reduce((s,e)=>s+(e.data.previous?.p95Mbps||0),0), ingressP95Mbps: ok.reduce((s,e)=>s+(e.data.previous?.ingressP95Mbps||0),0), egressP95Mbps: ok.reduce((s,e)=>s+(e.data.previous?.egressP95Mbps||0),0) }, timeSeries: ts(['p95Mbps','ingressP95Mbps','egressP95Mbps']), perAccountData: ok.map(pad2) };
       if (key === 'magicTransit') magicTransitData = sd; else magicWanData = sd;
     }
+  }
+
+  const devProducts = { workersPages: workersPagesData, r2Storage: r2StorageData, d1: d1Data, kv: kvData, stream: streamData, images: imagesData, workersAI: workersAIData, queues: queuesData, durableObjects: durableObjectsData };
+  for (const [k, obj] of Object.entries(devProducts)) {
+    if (obj && dailyByKey[k]) obj.daily = dailyByKey[k];
   }
 
   return {
