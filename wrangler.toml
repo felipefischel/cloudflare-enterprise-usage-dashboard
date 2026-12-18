@@ -15,8 +15,8 @@ id = "00000000000000000000000000000000"
 # Environment variables
 [vars]
 CLOUDFLARE_API_ENDPOINT = "https://api.cloudflare.com/client/v4/graphql"
-# Public dashboard URL used for "View Dashboard" links in Slack alerts
-DASHBOARD_URL = "https://billing.gebhart.work"
+# Optional: public dashboard URL used for "View Dashboard" links in Slack alerts
+# DASHBOARD_URL = "https://your-dashboard.example.com"
 
 # Cron triggers for automatic threshold checks
 [triggers]
