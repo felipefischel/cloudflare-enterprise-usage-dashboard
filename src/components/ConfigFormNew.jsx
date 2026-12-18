@@ -208,6 +208,14 @@ function ConfigFormNew({ onSave, initialConfig, onCancel, cachedZones }) {
         neuronsThreshold: initialConfig?.developerServices?.workersAI?.neuronsThreshold || '',
         accountIds: initialConfig?.developerServices?.workersAI?.accountIds || [],
       },
+      aiGateway: {
+        enabled: initialConfig?.developerServices?.aiGateway?.enabled || false,
+        requestsThreshold: initialConfig?.developerServices?.aiGateway?.requestsThreshold || '',
+        costThreshold: initialConfig?.developerServices?.aiGateway?.costThreshold || '',
+        tokensInThreshold: initialConfig?.developerServices?.aiGateway?.tokensInThreshold || '',
+        tokensOutThreshold: initialConfig?.developerServices?.aiGateway?.tokensOutThreshold || '',
+        accountIds: initialConfig?.developerServices?.aiGateway?.accountIds || [],
+      },
       queues: {
         enabled: initialConfig?.developerServices?.queues?.enabled || false,
         operationsThreshold: initialConfig?.developerServices?.queues?.operationsThreshold || '',
@@ -754,6 +762,14 @@ function ConfigFormNew({ onSave, initialConfig, onCancel, cachedZones }) {
             neuronsThreshold: formData.developerServices.workersAI.neuronsThreshold ? Number(formData.developerServices.workersAI.neuronsThreshold) : null,
             accountIds: formData.developerServices.workersAI.accountIds || [],
           },
+          aiGateway: {
+            enabled: formData.developerServices.aiGateway.enabled,
+            requestsThreshold: formData.developerServices.aiGateway.requestsThreshold ? Number(formData.developerServices.aiGateway.requestsThreshold) : null,
+            costThreshold: formData.developerServices.aiGateway.costThreshold ? Number(formData.developerServices.aiGateway.costThreshold) : null,
+            tokensInThreshold: formData.developerServices.aiGateway.tokensInThreshold ? Number(formData.developerServices.aiGateway.tokensInThreshold) : null,
+            tokensOutThreshold: formData.developerServices.aiGateway.tokensOutThreshold ? Number(formData.developerServices.aiGateway.tokensOutThreshold) : null,
+            accountIds: formData.developerServices.aiGateway.accountIds || [],
+          },
           queues: {
             enabled: formData.developerServices.queues.enabled,
             operationsThreshold: formData.developerServices.queues.operationsThreshold ? Number(formData.developerServices.queues.operationsThreshold) : null,
@@ -1220,6 +1236,7 @@ function ConfigFormNew({ onSave, initialConfig, onCancel, cachedZones }) {
       { id: 'workersLogsTraces', label: 'Workers Observability' },
       { type: 'header', label: 'AI' },
       { id: 'workersAI', label: 'Workers AI' },
+      { id: 'aiGateway', label: 'AI Gateway' },
       { type: 'header', label: 'Storage & Databases' },
       { id: 'r2Storage', label: 'R2 Storage' },
       { id: 'd1', label: 'D1 Database' },
@@ -1237,6 +1254,7 @@ function ConfigFormNew({ onSave, initialConfig, onCancel, cachedZones }) {
         case 'stream': return renderStreamConfig();
         case 'images': return renderImagesConfig();
         case 'workersAI': return renderWorkersAIConfig();
+        case 'aiGateway': return renderAIGatewayConfig();
         case 'queues': return renderQueuesConfig();
         case 'workersLogsTraces': return renderWorkersLogsTracesConfig();
         case 'durableObjects': return renderDurableObjectsConfig();
@@ -2511,6 +2529,68 @@ function ConfigFormNew({ onSave, initialConfig, onCancel, cachedZones }) {
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="e.g., 50000" min="0" />
                 <p className="text-xs text-gray-500 mt-1">Monthly neurons allocation (in millions)</p>
               </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderAIGatewayConfig = () => {
+    const agw = formData.developerServices.aiGateway;
+    const setAGW = (field, value) => setFormData(prev => ({ ...prev, developerServices: { ...prev.developerServices, aiGateway: { ...prev.developerServices.aiGateway, [field]: value } } }));
+    const inputCls = 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent';
+    const thresholdInput = (field, label, placeholder, help) => (
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
+        <input type="number" value={agw[field]} onChange={(e) => setAGW(field, e.target.value)} className={inputCls} placeholder={placeholder} min="0" />
+        <p className="text-xs text-gray-500 mt-1">{help}</p>
+      </div>
+    );
+    return (
+      <div className="bg-gray-50 border border-gray-200 rounded-lg p-5">
+        <div className="flex items-start justify-between mb-4">
+          <div>
+            <h4 className="text-lg font-semibold text-gray-900">AI Gateway</h4>
+            <p className="text-sm text-gray-600 mt-1">Requests, tokens and estimated provider cost across all gateways</p>
+          </div>
+          <label className="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" checked={agw.enabled}
+              onChange={(e) => setAGW('enabled', e.target.checked)}
+              className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500" />
+            <span className="text-sm font-medium text-gray-700">Enable</span>
+          </label>
+        </div>
+        {agw.enabled && (
+          <div className="space-y-4 mt-4 pt-4 border-t border-gray-300">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Select Accounts with AI Gateway</label>
+              <p className="text-xs text-gray-500 mb-3">Choose which accounts have AI Gateway usage to track</p>
+              {formData.accountIds.filter(id => id.trim()).length === 0 ? (
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                  <p className="text-sm text-yellow-800">No accounts configured. Please add account IDs first.</p>
+                </div>
+              ) : (
+                <div className="bg-white border border-gray-300 rounded-lg max-h-60 overflow-y-auto">
+                  {formData.accountIds.filter(id => id.trim()).map((accountId) => (
+                    <label key={accountId} className="flex items-center space-x-3 px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-200 last:border-b-0">
+                      <input type="checkbox" checked={agw.accountIds.includes(accountId)}
+                        onChange={(e) => {
+                          const newIds = e.target.checked ? [...agw.accountIds, accountId] : agw.accountIds.filter(id => id !== accountId);
+                          setAGW('accountIds', newIds);
+                        }}
+                        className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" />
+                      <span className="text-sm text-gray-700">{getAccountName(accountId)}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {thresholdInput('requestsThreshold', 'Requests (millions)', 'e.g., 10', 'Monthly request allocation (in millions)')}
+              {thresholdInput('costThreshold', 'Estimated Cost (USD)', 'e.g., 5000', 'Monthly budget for estimated provider cost')}
+              {thresholdInput('tokensInThreshold', 'Tokens In (millions)', 'e.g., 1000', 'Monthly prompt tokens (in millions)')}
+              {thresholdInput('tokensOutThreshold', 'Tokens Out (millions)', 'e.g., 200', 'Monthly completion tokens (in millions)')}
             </div>
           </div>
         )}

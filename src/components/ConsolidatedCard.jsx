@@ -1,5 +1,5 @@
-import React from 'react';
-import { Globe, Activity, Database, AlertCircle, Shield, Network, Users, TrendingUp, TrendingDown } from 'lucide-react';
+import React, { useState } from 'react';
+import { Globe, Activity, Database, AlertCircle, Shield, Network, Users, TrendingUp, TrendingDown, DollarSign, Hash } from 'lucide-react';
 import { ConfidenceBadge } from './ConfidenceIndicator';
 import {
   AreaChart,
@@ -13,6 +13,7 @@ import {
 } from 'recharts';
 import { format } from 'date-fns';
 import { formatNumber } from '../utils/formatters';
+import DailyUsageChart from './DailyUsageChart';
 
 function ConsolidatedCard({
   title,
@@ -35,7 +36,15 @@ function ConsolidatedCard({
   zoneBreakdown = null,
   primaryZones = null,
   secondaryZones = null,
+  daily = null,
 }) {
+  const hasDaily = !!dataKey && !!daily?.current?.length && daily.current.some(r => r[dataKey] !== undefined);
+  const hasPreviousDaily = hasDaily && daily.previous?.some(r => r[dataKey] !== undefined);
+  const [view, setView] = useState('daily');
+  const [dailyMonth, setDailyMonth] = useState('current');
+  const showDaily = hasDaily && view === 'daily';
+  const dailyKind = daily?.fields?.[dataKey] || 'counter';
+
   const getIcon = () => {
     switch (icon) {
       case 'zones': return <Globe className="w-5 h-5" />;
@@ -56,6 +65,8 @@ function ConsolidatedCard({
       case 'hostnames': return <Globe className="w-5 h-5" />;
       case 'mb-days': return <Database className="w-5 h-5" />;
       case 'cr-storage': return <Database className="w-5 h-5" />;
+      case 'usd': return <DollarSign className="w-5 h-5" />;
+      case 'tokens': return <Hash className="w-5 h-5" />;
       default: return <Activity className="w-5 h-5" />;
     }
   };
@@ -116,6 +127,11 @@ function ConsolidatedCard({
     } else if (icon === 'database') {
       if (value >= 1000) return `${cleanNumber(value / 1000)} TB`;
       return `${cleanNumber(value)} GB`;
+    } else if (icon === 'usd') {
+      return `$${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+    } else if (icon === 'tokens') {
+      if (value >= 1e9) return `${cleanNumber(value / 1e9)}B tokens`;
+      return formatLargeNumber(value, 'tokens');
     } else if (icon === 'zones') {
       return `${value.toLocaleString()} zones`;
     } else if (icon === 'endpoints') {
@@ -264,9 +280,47 @@ function ConsolidatedCard({
           </div>
         )}
 
-        {timeSeries && timeSeries.length > 0 && dataKey && (
+        {hasDaily && (
           <div className="mt-4 pt-4 border-t border-gray-100">
-            <h4 className="text-sm font-medium text-gray-700 mb-3">Monthly Usage</h4>
+            <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
+              <h4 className="text-sm font-medium text-gray-700">{showDaily ? 'Daily Usage' : 'Monthly Usage'}</h4>
+              <div className="flex items-center gap-2">
+                {showDaily && hasPreviousDaily && (
+                  <div className="inline-flex rounded-md border border-gray-200 overflow-hidden text-xs">
+                    {[['previous', 'Last month'], ['current', 'This month']].map(([k, label]) => (
+                      <button key={k} type="button" onClick={() => setDailyMonth(k)}
+                        className={`px-2.5 py-1 ${dailyMonth === k ? 'bg-gray-800 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>{label}</button>
+                    ))}
+                  </div>
+                )}
+                {timeSeries && timeSeries.length > 0 && (
+                  <div className="inline-flex rounded-md border border-gray-200 overflow-hidden text-xs">
+                    {[['daily', 'Daily'], ['monthly', 'Monthly']].map(([k, label]) => (
+                      <button key={k} type="button" onClick={() => setView(k)}
+                        className={`px-2.5 py-1 ${view === k ? 'bg-gray-800 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>{label}</button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+            {showDaily && (
+              <DailyUsageChart
+                series={dailyMonth === 'previous' && hasPreviousDaily ? daily.previous : daily.current}
+                dataKey={dataKey}
+                kind={dailyKind}
+                threshold={threshold}
+                color={color}
+                formatter={chartFormatter}
+                yAxisLabel={yAxisLabel}
+                isCurrentMonth={!(dailyMonth === 'previous' && hasPreviousDaily)}
+              />
+            )}
+          </div>
+        )}
+
+        {!showDaily && timeSeries && timeSeries.length > 0 && dataKey && (
+          <div className={hasDaily ? '' : 'mt-4 pt-4 border-t border-gray-100'}>
+            {!hasDaily && <h4 className="text-sm font-medium text-gray-700 mb-3">Monthly Usage</h4>}
             <ResponsiveContainer width="100%" height={220}>
               <AreaChart data={timeSeries}>
                 <defs>

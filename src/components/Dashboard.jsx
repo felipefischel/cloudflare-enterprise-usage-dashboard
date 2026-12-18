@@ -336,6 +336,18 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
       const c = metricsData.queues.current?.operations || 0, t = devCfg.queues?.operationsThreshold ? devCfg.queues.operationsThreshold * 1e6 : null;
       add('queues', 'Queues', 'Developer Platform', c, t, fmtNum(c) + ' ops', t ? fmtNum(t) + ' ops' : '');
     }
+    if (metricsData?.aiGateway?.enabled) {
+      const g = metricsData.aiGateway, cfg = devCfg.aiGateway || {};
+      const fmtUSD = (v) => `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const grt = cfg.requestsThreshold ? cfg.requestsThreshold * 1e6 : null;
+      const gct = cfg.costThreshold || null;
+      const gti = cfg.tokensInThreshold ? cfg.tokensInThreshold * 1e6 : null;
+      const gto = cfg.tokensOutThreshold ? cfg.tokensOutThreshold * 1e6 : null;
+      add('aiGateway-requests', 'AI Gateway — Requests', 'Developer Platform', g.current?.requests || 0, grt, fmtNum(g.current?.requests || 0), grt ? fmtNum(grt) : '');
+      add('aiGateway-cost', 'AI Gateway — Est. Cost', 'Developer Platform', g.current?.cost || 0, gct, fmtUSD(g.current?.cost || 0), gct ? fmtUSD(gct) : '');
+      add('aiGateway-tokensIn', 'AI Gateway — Tokens In', 'Developer Platform', g.current?.tokensIn || 0, gti, fmtNum(g.current?.tokensIn || 0), gti ? fmtNum(gti) : '');
+      add('aiGateway-tokensOut', 'AI Gateway — Tokens Out', 'Developer Platform', g.current?.tokensOut || 0, gto, fmtNum(g.current?.tokensOut || 0), gto ? fmtNum(gto) : '');
+    }
     if (metricsData?.workersLogsTraces?.enabled) {
       const c = metricsData.workersLogsTraces.current?.events || 0, t = devCfg.workersLogsTraces?.eventsThreshold ? devCfg.workersLogsTraces.eventsThreshold * 1e6 : null;
       add('workersLogsTraces', 'Workers Observability', 'Developer Platform', c, t, fmtNum(c) + ' events', t ? fmtNum(t) + ' events' : '');
@@ -349,6 +361,19 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
       const domb = d.current?.storageMB || 0;
       const dost = cfg.storageThreshold ? cfg.storageThreshold * 1000 : null;
       add('do-storage', 'Durable Objects — Storage', 'Developer Platform', domb, dost, fmtMB(domb), dost ? fmtMB(dost) : '');
+      const doMetric = (key, name, field, thr) => {
+        const c = d.current?.[field] || 0, t = thr ? thr * 1e6 : null;
+        add(key, name, 'Developer Platform', c, t, fmtNum(c), t ? fmtNum(t) : '');
+      };
+      if (cfg.sqliteEnabled !== false) {
+        doMetric('do-sqliteRowsRead', 'Durable Objects — SQLite Rows Read', 'sqliteRowsRead', cfg.sqliteRowsReadThreshold);
+        doMetric('do-sqliteRowsWritten', 'Durable Objects — SQLite Rows Written', 'sqliteRowsWritten', cfg.sqliteRowsWrittenThreshold);
+      }
+      if (cfg.kvStorageEnabled !== false) {
+        doMetric('do-kvReadUnits', 'Durable Objects — KV Read Units', 'kvReadUnits', cfg.kvReadUnitsThreshold);
+        doMetric('do-kvWriteUnits', 'Durable Objects — KV Write Units', 'kvWriteUnits', cfg.kvWriteUnitsThreshold);
+        doMetric('do-kvDeletes', 'Durable Objects — KV Deletes', 'kvDeletes', cfg.kvDeletesThreshold);
+      }
     }
     return skus;
   };
@@ -545,6 +570,13 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           workersAI: metrics.workersAI ? {
             ...metrics.workersAI,
             neuronsThreshold: config?.developerServices?.workersAI?.neuronsThreshold || metrics.workersAI.neuronsThreshold,
+          } : null,
+          aiGateway: metrics.aiGateway ? {
+            ...metrics.aiGateway,
+            requestsThreshold: config?.developerServices?.aiGateway?.requestsThreshold || metrics.aiGateway.requestsThreshold,
+            costThreshold: config?.developerServices?.aiGateway?.costThreshold || metrics.aiGateway.costThreshold,
+            tokensInThreshold: config?.developerServices?.aiGateway?.tokensInThreshold || metrics.aiGateway.tokensInThreshold,
+            tokensOutThreshold: config?.developerServices?.aiGateway?.tokensOutThreshold || metrics.aiGateway.tokensOutThreshold,
           } : null,
           queues: metrics.queues ? {
             ...metrics.queues,
@@ -819,6 +851,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           current: accountWpData.current,
           previous: accountWpData.previous,
           timeSeries: accountWpData.timeSeries,
+          daily: accountWpData.daily,
         };
       }
     }
@@ -839,6 +872,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           current: accountR2Data.current,
           previous: accountR2Data.previous,
           timeSeries: accountR2Data.timeSeries,
+          daily: accountR2Data.daily,
         };
       }
     }
@@ -859,6 +893,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           current: accountD1Data.current,
           previous: accountD1Data.previous,
           timeSeries: accountD1Data.timeSeries,
+          daily: accountD1Data.daily,
         };
       }
     }
@@ -886,6 +921,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           current: accountDOData.current,
           previous: accountDOData.previous,
           timeSeries: accountDOData.timeSeries,
+          daily: accountDOData.daily,
         };
       }
     }
@@ -908,6 +944,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           current: accountKVData.current,
           previous: accountKVData.previous,
           timeSeries: accountKVData.timeSeries,
+          daily: accountKVData.daily,
         };
       }
     }
@@ -944,6 +981,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           current: accountQueuesData.current,
           previous: accountQueuesData.previous,
           timeSeries: accountQueuesData.timeSeries,
+          daily: accountQueuesData.daily,
         };
       }
     }
@@ -962,6 +1000,29 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           current: accountWAIData.current,
           previous: accountWAIData.previous,
           timeSeries: accountWAIData.timeSeries,
+          daily: accountWAIData.daily,
+        };
+      }
+    }
+
+    // Filter AI Gateway data for selected account
+    let filteredAIGateway = null;
+    if (metrics.aiGateway && metrics.aiGateway.enabled) {
+      const accountAGWData = metrics.aiGateway.perAccountData?.find(
+        acc => acc.accountId === selectedAccount
+      );
+
+      if (accountAGWData) {
+        filteredAIGateway = {
+          enabled: true,
+          requestsThreshold: config?.developerServices?.aiGateway?.requestsThreshold || metrics.aiGateway.requestsThreshold,
+          costThreshold: config?.developerServices?.aiGateway?.costThreshold || metrics.aiGateway.costThreshold,
+          tokensInThreshold: config?.developerServices?.aiGateway?.tokensInThreshold || metrics.aiGateway.tokensInThreshold,
+          tokensOutThreshold: config?.developerServices?.aiGateway?.tokensOutThreshold || metrics.aiGateway.tokensOutThreshold,
+          current: accountAGWData.current,
+          previous: accountAGWData.previous,
+          timeSeries: accountAGWData.timeSeries,
+          daily: accountAGWData.daily,
         };
       }
     }
@@ -981,6 +1042,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           current: accountImagesData.current,
           previous: accountImagesData.previous,
           timeSeries: accountImagesData.timeSeries,
+          daily: accountImagesData.daily,
         };
       }
     }
@@ -1000,6 +1062,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           current: accountStreamData.current,
           previous: accountStreamData.previous,
           timeSeries: accountStreamData.timeSeries,
+          daily: accountStreamData.daily,
         };
       }
     }
@@ -1100,6 +1163,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
         stream: filteredStream,
         images: filteredImages,
         workersAI: filteredWorkersAI,
+        aiGateway: filteredAIGateway,
         queues: filteredQueues,
         workersLogsTraces: filteredWorkersLogsTraces,
         durableObjects: filteredDO,
@@ -2514,6 +2578,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
 
     const aiItems = [];
     if (displayMetrics?.workersAI?.enabled) aiItems.push({ id: 'workersAI', label: 'Workers AI' });
+    if (displayMetrics?.aiGateway?.enabled) aiItems.push({ id: 'aiGateway', label: 'AI Gateway' });
     if (aiItems.length > 0) sidebarItems.push({ type: 'header', label: 'AI' }, ...aiItems);
 
     const storageItems = [];
@@ -2553,6 +2618,8 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           return renderImages();
         case 'workersAI':
           return renderWorkersAI();
+        case 'aiGateway':
+          return renderAIGateway();
         case 'queues':
           return renderQueues();
         case 'workersLogsTraces':
@@ -2589,6 +2656,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#3b82f6"
           timeSeries={wp.timeSeries}
+          daily={wp.daily}
           dataKey="requests"
           chartFormatter={formatNumber}
           yAxisLabel="Requests"
@@ -2606,6 +2674,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#6366f1"
           timeSeries={wp.timeSeries}
+          daily={wp.daily}
           dataKey="cpuTimeMs"
           chartFormatter={formatCpuTime}
           yAxisLabel="CPU Time (ms)"
@@ -2638,6 +2707,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#10b981"
           timeSeries={r2.timeSeries}
+          daily={r2.daily}
           dataKey="storageGB"
           chartFormatter={formatStorageGB}
           yAxisLabel="Storage (GB)"
@@ -2653,6 +2723,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#3b82f6"
           timeSeries={r2.timeSeries}
+          daily={r2.daily}
           dataKey="classAOps"
           chartFormatter={formatNumber}
           yAxisLabel="Operations"
@@ -2668,6 +2739,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#6366f1"
           timeSeries={r2.timeSeries}
+          daily={r2.daily}
           dataKey="classBOps"
           chartFormatter={formatNumber}
           yAxisLabel="Operations"
@@ -2693,6 +2765,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#3b82f6"
           timeSeries={d1.timeSeries}
+          daily={d1.daily}
           dataKey="rowsRead"
           chartFormatter={formatNumber}
           yAxisLabel="Rows"
@@ -2708,6 +2781,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#6366f1"
           timeSeries={d1.timeSeries}
+          daily={d1.daily}
           dataKey="rowsWritten"
           chartFormatter={formatNumber}
           yAxisLabel="Rows"
@@ -2723,6 +2797,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#10b981"
           timeSeries={d1.timeSeries}
+          daily={d1.daily}
           dataKey="storageMB"
           chartFormatter={formatStorageMB}
           yAxisLabel="Storage (MB)"
@@ -2748,6 +2823,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#3b82f6"
           timeSeries={kv.timeSeries}
+          daily={kv.daily}
           dataKey="reads"
           chartFormatter={formatNumber}
           yAxisLabel="Operations"
@@ -2763,6 +2839,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#6366f1"
           timeSeries={kv.timeSeries}
+          daily={kv.daily}
           dataKey="writes"
           chartFormatter={formatNumber}
           yAxisLabel="Operations"
@@ -2778,6 +2855,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#f59e0b"
           timeSeries={kv.timeSeries}
+          daily={kv.daily}
           dataKey="deletes"
           chartFormatter={formatNumber}
           yAxisLabel="Operations"
@@ -2793,6 +2871,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#8b5cf6"
           timeSeries={kv.timeSeries}
+          daily={kv.daily}
           dataKey="lists"
           chartFormatter={formatNumber}
           yAxisLabel="Operations"
@@ -2808,6 +2887,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#10b981"
           timeSeries={kv.timeSeries}
+          daily={kv.daily}
           dataKey="storageMB"
           chartFormatter={formatStorageMB}
           yAxisLabel="Storage (MB)"
@@ -2839,6 +2919,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#f59e0b"
           timeSeries={streamData.timeSeries}
+          daily={streamData.daily}
           dataKey="minutesStored"
           chartFormatter={formatMinutes}
           yAxisLabel="Minutes"
@@ -2854,6 +2935,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#3b82f6"
           timeSeries={streamData.timeSeries}
+          daily={streamData.daily}
           dataKey="minutesDelivered"
           chartFormatter={formatMinutes}
           yAxisLabel="Minutes"
@@ -2885,6 +2967,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#f59e0b"
           timeSeries={imgData.timeSeries}
+          daily={imgData.daily}
           dataKey="imagesStored"
           chartFormatter={formatCount}
           yAxisLabel="Images"
@@ -2900,6 +2983,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#3b82f6"
           timeSeries={imgData.timeSeries}
+          daily={imgData.daily}
           dataKey="imagesDelivered"
           chartFormatter={formatCount}
           yAxisLabel="Requests"
@@ -2931,10 +3015,135 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#8b5cf6"
           timeSeries={waiData.timeSeries}
+          daily={waiData.daily}
           dataKey="neurons"
           chartFormatter={formatNeurons}
           yAxisLabel="Neurons"
         />
+      </div>
+    );
+  }
+
+  function renderAIGateway() {
+    const g = displayMetrics?.aiGateway;
+    if (!g?.enabled) return null;
+
+    const formatUSD = (v) => `$${(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const formatTokens = (v) => {
+      if (v >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
+      if (v >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
+      if (v >= 1e3) return `${(v / 1e3).toFixed(1)}K`;
+      return Math.round(v || 0).toLocaleString();
+    };
+    const rt = g.requestsThreshold ? g.requestsThreshold * 1e6 : null;
+    const ct = g.costThreshold || null;
+    const ti = g.tokensInThreshold ? g.tokensInThreshold * 1e6 : null;
+    const to = g.tokensOutThreshold ? g.tokensOutThreshold * 1e6 : null;
+    const cur = g.current || {};
+    const breakdown = cur.breakdown || [];
+    const errorRate = cur.requests ? ((cur.erroredRequests || 0) / cur.requests) * 100 : 0;
+    const cacheRate = cur.requests ? ((cur.cachedRequests || 0) / cur.requests) * 100 : 0;
+
+    return (
+      <div className="space-y-6">
+        <ConsolidatedCard
+          title="AI Gateway Requests"
+          subtitle={`${cacheRate.toFixed(1)}% cached · ${errorRate.toFixed(1)}% errors`}
+          value={cur.requests || 0}
+          formatted={formatNumber(cur.requests || 0)}
+          threshold={rt}
+          percentage={calculatePercentage(cur.requests || 0, rt)}
+          icon="activity"
+          unit=""
+          color="#f97316"
+          timeSeries={g.timeSeries}
+          daily={g.daily}
+          dataKey="requests"
+          chartFormatter={formatNumber}
+          yAxisLabel="Requests"
+        />
+        <ConsolidatedCard
+          title="Estimated Cost"
+          subtitle="Provider cost estimated from token usage"
+          value={cur.cost || 0}
+          formatted={formatUSD(cur.cost)}
+          threshold={ct}
+          percentage={calculatePercentage(cur.cost || 0, ct)}
+          icon="usd"
+          unit=""
+          color="#16a34a"
+          timeSeries={g.timeSeries}
+          daily={g.daily}
+          dataKey="cost"
+          chartFormatter={formatUSD}
+          yAxisLabel="USD"
+        />
+        <ConsolidatedCard
+          title="Tokens In"
+          subtitle="Prompt tokens"
+          value={cur.tokensIn || 0}
+          formatted={formatTokens(cur.tokensIn)}
+          threshold={ti}
+          percentage={calculatePercentage(cur.tokensIn || 0, ti)}
+          icon="tokens"
+          unit=""
+          color="#0ea5e9"
+          timeSeries={g.timeSeries}
+          daily={g.daily}
+          dataKey="tokensIn"
+          chartFormatter={formatTokens}
+          yAxisLabel="Tokens"
+        />
+        <ConsolidatedCard
+          title="Tokens Out"
+          subtitle="Completion tokens"
+          value={cur.tokensOut || 0}
+          formatted={formatTokens(cur.tokensOut)}
+          threshold={to}
+          percentage={calculatePercentage(cur.tokensOut || 0, to)}
+          icon="tokens"
+          unit=""
+          color="#6366f1"
+          timeSeries={g.timeSeries}
+          daily={g.daily}
+          dataKey="tokensOut"
+          chartFormatter={formatTokens}
+          yAxisLabel="Tokens"
+        />
+        {breakdown.length > 0 && (
+          <div className="bg-white rounded-xl border-2 border-gray-200 shadow-sm p-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-1">Top Gateways / Providers / Models</h3>
+            <p className="text-sm text-gray-500 mb-4">Month to date, ordered by estimated cost</p>
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-gray-500 uppercase border-b border-gray-200">
+                    <th className="py-2 pr-4">Gateway</th>
+                    <th className="py-2 pr-4">Provider</th>
+                    <th className="py-2 pr-4">Model</th>
+                    <th className="py-2 pr-4 text-right">Requests</th>
+                    <th className="py-2 pr-4 text-right">Tokens In</th>
+                    <th className="py-2 pr-4 text-right">Tokens Out</th>
+                    <th className="py-2 text-right">Est. Cost</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {breakdown.slice(0, 25).map((r, i) => (
+                    <tr key={`${r.accountId}-${r.gateway}-${r.provider}-${r.model}-${i}`} className="border-b border-gray-100">
+                      <td className="py-2 pr-4 text-gray-900">{r.gateway || '—'}</td>
+                      <td className="py-2 pr-4 text-gray-700">{r.provider || '—'}</td>
+                      <td className="py-2 pr-4 text-gray-700 font-mono text-xs">{r.model || '—'}</td>
+                      <td className="py-2 pr-4 text-right">{formatNumber(r.requests)}</td>
+                      <td className="py-2 pr-4 text-right">{formatTokens(r.tokensIn)}</td>
+                      <td className="py-2 pr-4 text-right">{formatTokens(r.tokensOut)}</td>
+                      <td className="py-2 text-right font-medium">{formatUSD(r.cost)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -2993,6 +3202,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#10b981"
           timeSeries={qData.timeSeries}
+          daily={qData.daily}
           dataKey="operations"
           chartFormatter={formatOps}
           yAxisLabel="Operations"
@@ -3025,6 +3235,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#3b82f6"
           timeSeries={doData.timeSeries}
+          daily={doData.daily}
           dataKey="requests"
           chartFormatter={formatNumber}
           yAxisLabel="Requests"
@@ -3040,6 +3251,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
           unit=""
           color="#6366f1"
           timeSeries={doData.timeSeries}
+          daily={doData.daily}
           dataKey="durationGBs"
           chartFormatter={formatGBs}
           yAxisLabel="GB-s"
@@ -3058,6 +3270,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
               unit=""
               color="#3b82f6"
               timeSeries={doData.timeSeries}
+              daily={doData.daily}
               dataKey="sqliteRowsRead"
               chartFormatter={formatNumber}
               yAxisLabel="Rows"
@@ -3073,6 +3286,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
               unit=""
               color="#6366f1"
               timeSeries={doData.timeSeries}
+              daily={doData.daily}
               dataKey="sqliteRowsWritten"
               chartFormatter={formatNumber}
               yAxisLabel="Rows"
@@ -3093,6 +3307,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
               unit=""
               color="#3b82f6"
               timeSeries={doData.timeSeries}
+              daily={doData.daily}
               dataKey="kvReadUnits"
               chartFormatter={formatNumber}
               yAxisLabel="Units"
@@ -3108,6 +3323,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
               unit=""
               color="#6366f1"
               timeSeries={doData.timeSeries}
+              daily={doData.daily}
               dataKey="kvWriteUnits"
               chartFormatter={formatNumber}
               yAxisLabel="Units"
@@ -3123,6 +3339,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
               unit=""
               color="#f59e0b"
               timeSeries={doData.timeSeries}
+              daily={doData.daily}
               dataKey="kvDeletes"
               chartFormatter={formatNumber}
               yAxisLabel="Requests"
@@ -3143,6 +3360,7 @@ function Dashboard({ config, zones, setZones, refreshTrigger }) {
               unit=""
               color="#10b981"
               timeSeries={doData.timeSeries}
+              daily={doData.daily}
               dataKey="storageMB"
               chartFormatter={formatStorageMB}
               yAxisLabel="Storage (MB)"
